@@ -307,8 +307,11 @@ function laravel_go_build() {
 
   # The container's database (db/db/db on the host db), its mail catcher, mail sent as the request
   # runs, and the project's address: the stack's own values, nothing personal.
-  laravel_go_dotenv_set .env "DATABASE_URL=postgres://db:db@db/db" MAIL_MAILER=smtp "MAIL_HOST=${mail_host}" MAIL_PORT=1025 \
-    QUEUE_CONNECTION=sync "APP_URL=${base_url}" ;
+  laravel_go_dotenv_set .env "DATABASE_URL=postgres://db:db@db/db" QUEUE_CONNECTION=sync "APP_URL=${base_url}" ;
+  # The test app brings an SMTP mailer for the project's mail catcher; the installer's app keeps its own (log).
+  if [ "${TEST_APP}" == 'yes' ] ; then
+    laravel_go_dotenv_set .env MAIL_MAILER=smtp "MAIL_HOST=${mail_host}" MAIL_PORT=1025 ;
+  fi
   if [ "${PRODUCTION}" == 'yes' ] ; then
     laravel_go_dotenv_set .env APP_ENV=production APP_DEBUG=false ;
   fi
