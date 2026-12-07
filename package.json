@@ -1,0 +1,102 @@
+{
+  "name": "@webship.co/workspace-laravel-go",
+  "version": "1.0.0",
+  "description": "Laravel's Go edition (beta) for Webship Workspace: the builder (`cmd-laravel-go-project.sh`, the official installer and the Go step pack's test app, in containers) and the app's CLI tool in every sites folder, the default accounts, the Go step pack wired into the testing setup, and its AI items in their folders: two agents, a skill, a command and two prompts.",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "license": "ISC",
+  "engines": {
+    "node": ">=24"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/webship/workspace-laravel-go.git"
+  },
+  "files": [
+    "dist/src",
+    "ai",
+    "commands",
+    "features",
+    "scripts",
+    "testing",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepare": "npm run build",
+    "test": "npm run build && node --test dist/tests/*.test.js",
+    "lint": "tsc -p tsconfig.json --noEmit"
+  },
+  "workspacePlugin": {
+    "name": "laravel-go",
+    "label": "Laravel Go",
+    "needs": [
+      [
+        "dev",
+        "test",
+        "sandboxes",
+        "demos"
+      ],
+      "ai-agents",
+      "ai-skills",
+      "ai-commands",
+      "ai-prompts"
+    ],
+    "commands": {
+      "types": [
+        "sites"
+      ],
+      "workspaces": [
+        "dev",
+        "test",
+        "sandboxes",
+        "demos"
+      ],
+      "files": [
+        "commands/cmd-laravel-go-project.sh",
+        "commands/cmd-tools-laravel-go-cli.sh"
+      ]
+    },
+    "scripts": {
+      "functions": [
+        "scripts/functions/fun-laravel-go.sh"
+      ],
+      "args": [
+        "scripts/args/arg-laravel-go.sh",
+        "scripts/args/arg-laravel-go-cli.sh"
+      ],
+      "machine": [
+        "testing/site.feature"
+      ]
+    },
+    "ai": {
+      "agents": [
+        "ai/agents/laravel-go-site-builder.md",
+        "ai/agents/laravel-go-tester.md"
+      ],
+      "skills": [
+        "ai/skills/laravel-go-scenarios"
+      ],
+      "commands": [
+        "ai/commands/laravel-go-test.md"
+      ],
+      "prompts": [
+        "ai/prompts/laravel-go-build-and-test.md",
+        "ai/prompts/laravel-go-scenarios-for-an-account.md"
+      ]
+    },
+    "features": [
+      "features/laravel-go.feature",
+      "features/laravel-go-runtimes.feature"
+    ],
+    "featuresSite": "cmd-laravel-go-project.sh ci-laravel-go --no-test-app --runtime docker"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@webship.co/workspace-plugin-api": "^1.0.13",
+    "typescript": "^5.9.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
