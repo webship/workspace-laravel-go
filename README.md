@@ -151,7 +151,7 @@ image is Go's own at the pinned version with Node.js and the installer's CLI on 
 the app's server, PostgreSQL and the mail catcher are services of the project's stack, and each
 container is capped (web 1 GB, database 512 MB). The app answers at the address the build prints.
 Proven: DDEV on a workstation, Docker Compose in this plugin's CI (the app as the installer makes it,
-`features/laravel-go-runtimes.feature`). Kubernetes is not offered: the app is compiled in its web
+`features/laravel-go-runtimes.feature`). Podman: offered (the same layer as Docker Compose), not proven. Kubernetes is not offered: the app is compiled in its web
 container, which a pod of the layer is not made for.
 
 ### Work on an app
