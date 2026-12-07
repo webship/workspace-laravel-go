@@ -90,7 +90,7 @@ web_extra_exposed_ports:
     https_port: 443
 web_extra_daemons:
   - name: laravel-go
-    command: "bash -c 'while [ ! -f ${LARAVEL_GO_ROOT}/.ready ]; do sleep 2; done; cd ${LARAVEL_GO_ROOT} && SERVER_HOST=0.0.0.0 SERVER_PORT=${LARAVEL_GO_PORT} exec ./app serve'"
+    command: "bash -c 'while [ ! -f ${LARAVEL_GO_ROOT}/.ready ]; do sleep 2; done; cd ${LARAVEL_GO_ROOT} && TRUSTED_PROXIES=* SERVER_HOST=0.0.0.0 SERVER_PORT=${LARAVEL_GO_PORT} exec ./app serve'"
     directory: ${LARAVEL_GO_ROOT}
 web_environment:
   - GOPATH=${LARAVEL_GO_ROOT}/.go/path

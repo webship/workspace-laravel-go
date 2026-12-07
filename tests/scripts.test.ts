@@ -117,7 +117,7 @@ test('the container tool is told what the app needs: Go and the CLI pinned in th
   assert.strictEqual(r.status, 0, r.stderr);
   const config = fs.readFileSync(path.join(p.dir, '.ddev', 'config.laravel-go.yaml'), 'utf8');
   assert.match(config, /container_port: 8000\n\s+http_port: 80\n\s+https_port: 443/);
-  assert.match(config, /while \[ ! -f \/var\/www\/html\/\.ready \]; do sleep 2; done; cd \/var\/www\/html && SERVER_HOST=0\.0\.0\.0 SERVER_PORT=8000 exec \.\/app serve/);
+  assert.match(config, /while \[ ! -f \/var\/www\/html\/\.ready \]; do sleep 2; done; cd \/var\/www\/html && TRUSTED_PROXIES=\* SERVER_HOST=0\.0\.0\.0 SERVER_PORT=8000 exec \.\/app serve/, 'the app trusts the router\'s X-Forwarded-* headers: it is served over HTTPS');
   assert.match(config, /- GOGC=20\n\s+- GOFLAGS=-p=1 -modcacherw/, 'the compiler fits a web container of 1 GB');
   assert.match(config, /GOPATH=\/var\/www\/html\/\.go\/path/);
   const compose = fs.readFileSync(path.join(p.dir, '.ddev', 'docker-compose.laravel-go.yaml'), 'utf8');
