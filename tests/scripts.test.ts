@@ -157,3 +157,9 @@ test('on another runtime the layer is told the same: the claim, Go\'s stack pinn
   assert.notStrictEqual(old.status, 0);
   assert.match(old.stdout, /needs a Webship Workspace whose runtimes take an application's own stack/);
 });
+
+test('every part of a command in the container runs with the Go settings: they are exported, not a prefix of the first part', () => {
+  const r = bash(`ddev() { echo "$*" ; }\nlaravel_go_exec 'npm run build > /dev/null && go build -o app .'`);
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^exec export GOPATH=\/var\/www\/html\/\.go\/path GOCACHE=\/var\/www\/html\/\.go\/cache GOGC=20 GOFLAGS='-p=1 -modcacherw' GOMAXPROCS=2 ; npm run build > \/dev\/null && go build -o app \.$/m);
+});

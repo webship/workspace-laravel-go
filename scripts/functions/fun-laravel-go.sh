@@ -56,9 +56,9 @@ function laravel_go_url() {
   if declare -f rt_url > /dev/null ; then rt_url ; else echo "https://${PROJECT_NAME}.ddev.site" ; fi
 }
 
-# A command in the app's web container, with the Go settings above.
+# A command in the app's web container, with the Go settings above for every part of it (a && b).
 function laravel_go_exec() {
-  ddev exec "${LARAVEL_GO_ENV} $1" ;
+  ddev exec "export ${LARAVEL_GO_ENV} ; $1" ;
 }
 
 # The default accounts, the ones a scenario logs in as. The test app has no roles: what tells two
