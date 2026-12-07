@@ -30,10 +30,36 @@ readonly LARAVEL_GO_STEPS_VERSION='^2.0.0';
 # the builder moves with them). --cli-version and --framework-version choose others.
 readonly LARAVEL_GO_GO_VERSION='1.27.4';
 readonly LARAVEL_GO_CLI_VERSION='0.5.1';
+# The Node.js the front end is built with on a runtime that is not DDEV (DDEV's web image has its own).
+readonly LARAVEL_GO_NODE_VERSION='24.23.0';
 
 # Where the app lives in the web container, and the port it listens on.
 readonly LARAVEL_GO_ROOT='/var/www/html';
 readonly LARAVEL_GO_PORT='8000';
+
+# What every Go command of a build runs with, on every runtime: the caches in the project (.go/), a writable module
+# cache (so the folder can be removed), and a low GC target, one package at a time, so a compile fits 1 GB.
+readonly LARAVEL_GO_ENV="GOPATH=${LARAVEL_GO_ROOT}/.go/path GOCACHE=${LARAVEL_GO_ROOT}/.go/cache GOGC=20 GOFLAGS='-p=1 -modcacherw' GOMAXPROCS=2";
+
+# How the app is served once it is built: it waits for the build (.ready), trusts the forwarded headers of the
+# runtime's proxy (the app is served over HTTPS there) and listens on its port.
+readonly LARAVEL_GO_SERVE="while [ ! -f ${LARAVEL_GO_ROOT}/.ready ]; do sleep 2; done; cd ${LARAVEL_GO_ROOT} && TRUSTED_PROXIES=* SERVER_HOST=0.0.0.0 SERVER_PORT=${LARAVEL_GO_PORT} exec ./app serve";
+
+# The runtime of the project in this folder, or of a new build (--runtime, else the workspace's setting, else
+# DDEV). A core without the runtime layer has DDEV only.
+function laravel_go_runtime() {
+  if declare -f runtime_of > /dev/null ; then runtime_of ; else echo 'ddev' ; fi
+}
+
+# The address of the app in this folder: https://<name>.ddev.site on DDEV, the runtime's own elsewhere.
+function laravel_go_url() {
+  if declare -f rt_url > /dev/null ; then rt_url ; else echo "https://${PROJECT_NAME}.ddev.site" ; fi
+}
+
+# A command in the app's web container, with the Go settings above.
+function laravel_go_exec() {
+  ddev exec "${LARAVEL_GO_ENV} $1" ;
+}
 
 # The default accounts, the ones a scenario logs in as. The test app has no roles: what tells two
 # accounts apart is whether the address is verified, so that is the "role" here. Accounts are
@@ -52,9 +78,14 @@ function set_laravel_go_users() {
   user_unverified_role='unverified' ;
 }
 
-# Is this folder an app of the Go edition? The builder leaves .ddev/config.laravel-go.yaml in it.
+# Is this folder an app of the Go edition? On DDEV the builder leaves .ddev/config.laravel-go.yaml in it; on another
+# runtime the project's x-webship block says `platform: laravel-go` (the core's rt_is_platform reads both).
 function laravel_go_is_project() {
   local project_path="$1";
+  if declare -f rt_is_platform > /dev/null ; then
+    rt_is_platform "${project_path}" laravel-go ;
+    return $? ;
+  fi
   [ -f "${project_path}/.ddev/config.laravel-go.yaml" ] ;
 }
 
@@ -90,7 +121,7 @@ web_extra_exposed_ports:
     https_port: 443
 web_extra_daemons:
   - name: laravel-go
-    command: "bash -c 'while [ ! -f ${LARAVEL_GO_ROOT}/.ready ]; do sleep 2; done; cd ${LARAVEL_GO_ROOT} && TRUSTED_PROXIES=* SERVER_HOST=0.0.0.0 SERVER_PORT=${LARAVEL_GO_PORT} exec ./app serve'"
+    command: "bash -c '${LARAVEL_GO_SERVE}'"
     directory: ${LARAVEL_GO_ROOT}
 web_environment:
   - GOPATH=${LARAVEL_GO_ROOT}/.go/path
@@ -115,6 +146,30 @@ RUN curl -fsSL "https://go.dev/dl/go${LARAVEL_GO_GO_VERSION}.linux-amd64.tar.gz"
     && curl -fsSL "https://github.com/laravel/cli-releases/releases/download/v${cli_version}/laravel-cli-x86_64-unknown-linux-musl.tar.xz" \\
        | tar -xJ -C /usr/local/bin --strip-components=1 laravel-cli-x86_64-unknown-linux-musl/laravel
 DOCKEREOF
+}
+
+# The same on a runtime that is not DDEV, through the core's layer (webship/workspace#841, #1044): the project is
+# claimed for this plugin, its web image is Go's own at the pinned version with Node.js and the installer's CLI on
+# top, the layer runs the app's server, and each container is capped.
+function laravel_go_write_runtime_config() {
+  local cli_version="$1" ;
+  if ! declare -f rt_stack > /dev/null || ! declare -f rt_serve > /dev/null ; then
+    echo "--runtime $(laravel_go_runtime) needs a Webship Workspace whose runtimes take an application's own stack (webship/workspace#841): update the workspace, or build on DDEV." ;
+    return 1 ;
+  fi
+  rt_claim laravel-go || return 1 ;
+  rt_stack go "${LARAVEL_GO_GO_VERSION}" || return 1 ;
+  rt_web_build laravel-go <<DOCKEREOF || return 1
+# Node.js ${LARAVEL_GO_NODE_VERSION} and the installer's CLI ${cli_version}, on Go's image. Written by the laravel-go builder.
+RUN (command -v xz > /dev/null || (apt-get update && apt-get install -y --no-install-recommends xz-utils && rm -rf /var/lib/apt/lists/*)) \\
+    && curl -fsSL "https://nodejs.org/dist/v${LARAVEL_GO_NODE_VERSION}/node-v${LARAVEL_GO_NODE_VERSION}-linux-x64.tar.xz" | tar -xJ -C /usr/local --strip-components=1 \\
+    && curl -fsSL "https://github.com/laravel/cli-releases/releases/download/v${cli_version}/laravel-cli-x86_64-unknown-linux-musl.tar.xz" \\
+       | tar -xJ -C /usr/local/bin --strip-components=1 laravel-cli-x86_64-unknown-linux-musl/laravel
+DOCKEREOF
+  rt_serve "${LARAVEL_GO_PORT}" "${LARAVEL_GO_SERVE}" || return 1 ;
+  if declare -f rt_memory > /dev/null ; then
+    rt_memory web 1g && rt_memory db 512m || return 1 ;
+  fi
 }
 
 # Set keys of the app's .env, each where the file has it (commented out or not), else at the end.
@@ -153,7 +208,7 @@ function laravel_go_fetch_test_app() {
 
 # Compile the app and build its front end, in the web container.
 function laravel_go_compile() {
-  ddev exec 'npm run build > /dev/null && go build -o app .' ;
+  laravel_go_exec 'npm run build > /dev/null && go build -o app .' ;
 }
 
 # Wait until the app answers on its own port.
@@ -164,13 +219,22 @@ function laravel_go_wait() {
     sleep 2 ;
   done
   echo "The app did not start; the end of its log:" ;
-  ddev exec "supervisorctl tail webextradaemons:laravel-go stderr" 2>/dev/null ;
+  if [ "$(laravel_go_runtime)" == 'ddev' ] ; then
+    ddev exec "supervisorctl tail webextradaemons:laravel-go stderr" 2>/dev/null ;
+  else
+    ddev logs 2>/dev/null | tail -n 30 ;
+  fi
   return 1 ;
 }
 
-# Start the app again (the daemon of the web container), and wait for it.
+# Start the app again, and wait for it: DDEV's daemon of the web container, or on another runtime the web
+# container itself (the layer starts the app's server with it).
 function laravel_go_restart() {
-  ddev exec "supervisorctl restart webextradaemons:laravel-go" > /dev/null || return 1 ;
+  if [ "$(laravel_go_runtime)" == 'ddev' ] ; then
+    ddev exec "supervisorctl restart webextradaemons:laravel-go" > /dev/null || return 1 ;
+  else
+    ddev restart > /dev/null || return 1 ;
+  fi
   laravel_go_wait ;
 }
 
@@ -188,8 +252,17 @@ function laravel_go_seed_accounts() {
 # step pack's test app on it, the database migrated, and with --install its first account.
 function laravel_go_build() {
   trim_project_name ;
-  local base_url="https://${PROJECT_NAME}.ddev.site" ;
+  local base_url runtime mail_host='127.0.0.1' ;
   local project_path="${WORKSPACE_ROOT}/${doc_name}/${PROJECT_NAME}" ;
+  runtime="$(laravel_go_runtime)" ;
+  case "${runtime}" in
+    ddev|docker|podman) ;;
+    *) echo "--runtime ${runtime}: the Go edition's builder runs on DDEV, Docker Compose (docker) or Podman (podman)." ; exit 1 ;;
+  esac
+  if [ "${RUNTIME:-_none_}" != '_none_' ] && [ "${RUNTIME}" != "${runtime}" ] ; then
+    echo "--runtime ${RUNTIME} needs a Webship Workspace with the container runtimes (webship/workspace#694): update the workspace, or build on DDEV." ;
+    exit 1 ;
+  fi
   local cli_version="${CLI_VERSION:-${site_cli_version:-${LARAVEL_GO_CLI_VERSION}}}" ;
   local framework_version="${FRAMEWORK_VERSION:-${site_framework_version:-}}" ;
 
@@ -204,16 +277,24 @@ function laravel_go_build() {
   # of the Go edition.
   ddev config --project-type=generic --webserver-type=generic --docroot="" --project-name=${PROJECT_NAME} \
     --database=postgres:17 --nodejs-version=$(ddev_nodejs_version) || exit 1 ;
-  laravel_go_write_ddev_config "${project_path}" "${cli_version}" || exit 1 ;
+  if [ "${runtime}" == 'ddev' ] ; then
+    laravel_go_write_ddev_config "${project_path}" "${cli_version}" || exit 1 ;
+  else
+    # The runtime's mail catcher is a service of the project's own stack.
+    mail_host='mail' ;
+    laravel_go_write_runtime_config "${cli_version}" || exit 1 ;
+  fi
+  # The address is the runtime's to say, once the project is configured.
+  base_url="$(laravel_go_url)" ;
   ddev_up start -y || exit 1 ;
 
   echo "Making the app with the installer ($(ddev exec 'laravel --version' 2>/dev/null | tr -d '\r')). This takes a few minutes." ;
   # The CLI compiles the app as its last step and reports a compile that failed but leaves the app;
   # the build below compiles it again and fails for real.
-  ddev exec 'laravel new temp --go' ;
+  laravel_go_exec 'laravel new temp --go' ;
   ddev exec "test -f temp/go.mod && cp -a temp/. ./ && rm -rf temp" || { echo "laravel new made no app." ; exit 1 ; } ;
   if [ -n "${framework_version}" ] ; then
-    ddev exec "go get go.laravel.com@${framework_version} && go mod tidy" || { echo "The framework could not be pinned at ${framework_version}." ; exit 1 ; } ;
+    laravel_go_exec "go get go.laravel.com@${framework_version} && go mod tidy" || { echo "The framework could not be pinned at ${framework_version}." ; exit 1 ; } ;
   fi
   printf '.go/\n.ready\n.webship-test-app/\n/app\n' >> .gitignore ;
 
@@ -226,7 +307,7 @@ function laravel_go_build() {
 
   # The container's database (db/db/db on the host db), its mail catcher, mail sent as the request
   # runs, and the project's address: the stack's own values, nothing personal.
-  laravel_go_dotenv_set .env "DATABASE_URL=postgres://db:db@db/db" MAIL_MAILER=smtp MAIL_HOST=127.0.0.1 MAIL_PORT=1025 \
+  laravel_go_dotenv_set .env "DATABASE_URL=postgres://db:db@db/db" MAIL_MAILER=smtp "MAIL_HOST=${mail_host}" MAIL_PORT=1025 \
     QUEUE_CONNECTION=sync "APP_URL=${base_url}" ;
   if [ "${PRODUCTION}" == 'yes' ] ; then
     laravel_go_dotenv_set .env APP_ENV=production APP_DEBUG=false ;
@@ -236,7 +317,8 @@ function laravel_go_build() {
   laravel_go_compile || { echo "The build of the app failed." ; exit 1 ; } ;
   ddev exec './app migrate -n --force' > /dev/null || { echo "The migrations failed." ; exit 1 ; } ;
   touch "${project_path}/.ready" ;
-  laravel_go_restart || exit 1 ;
+  # The server waits for .ready: it starts now, on every runtime.
+  laravel_go_wait || exit 1 ;
 
   if [ "${INSTALL}" == 'yes' ] ; then
     if [ "${TEST_APP}" == 'yes' ] ; then
@@ -347,7 +429,7 @@ function laravel_go_cli_tool() {
     set_laravel_go_users ;
     cancel_laravel_go_users ;
   else
-    echo "${doc_name}/${PROJECT_NAME}: $(laravel_go_version) at https://${PROJECT_NAME}.ddev.site" ;
+    echo "${doc_name}/${PROJECT_NAME}: $(laravel_go_version) at $(laravel_go_url)" ;
     grep -E '^APP_(ENV|DEBUG)=' .env ;
     echo "" ; echo "Accounts:" ;
     ddev exec "PGPASSWORD=db psql -h db -U db -d db -qtAc \"select name || ' <' || email || '>' || case when email_verified_at is null then ' (address not verified)' else '' end from users order by id\"" 2>/dev/null | sed 's/^/  /' ;

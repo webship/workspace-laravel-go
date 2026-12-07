@@ -3,6 +3,11 @@
 argparse "$@" <<ARGEOF || exit 1
 parser.add_argument('PROJECT_NAME',
                     help='The name of the project: its folder, and its name on the container runtime (its host name too).')
+parser.add_argument('--runtime',
+                    dest='RUNTIME',
+                    default="_none_",
+                    choices=['ddev', 'docker', 'podman'],
+                    help='The container runtime to build on: ddev (the default, or container.runtime of settings.yml), docker (Docker Compose) or podman.')
 parser.add_argument('-i', '--install',
                     action='store_true',
                     default=False,

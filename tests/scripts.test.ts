@@ -135,3 +135,25 @@ test('the .env of the app is set key by key, replacing a key or a commented one,
   assert.strictEqual(r.status, 0, r.stderr);
   assert.strictEqual(fs.readFileSync(file, 'utf8'), 'APP_ENV=production\nMAIL_HOST=127.0.0.1\nDATABASE_URL=postgres://db:db@db/db\nMAIL_FROM_NAME="Two words"\n');
 });
+
+test('on another runtime the layer is told the same: the claim, Go\'s stack pinned, Node.js and the CLI on top, the server, and caps', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'laravel-go-rt-'));
+  const log = path.join(dir, 'rt.log');
+  const stubs = ['rt_claim', 'rt_stack', 'rt_serve', 'rt_memory'].map((f) => `${f}() { echo "${f} $*" >> ${log} ; }`).join('\n')
+    + `\nrt_web_build() { echo "rt_web_build $*" >> ${log} ; cat >> ${log} ; }\nruntime_of() { echo docker ; }`;
+  const r = bash(`${stubs}\nlaravel_go_write_runtime_config 0.5.1`);
+  assert.strictEqual(r.status, 0, r.stderr + r.stdout);
+  const calls = fs.readFileSync(log, 'utf8');
+  assert.match(calls, /^rt_claim laravel-go$/m);
+  assert.match(calls, /^rt_stack go 1\.27\.4$/m);
+  assert.match(calls, /^rt_web_build laravel-go$/m);
+  assert.match(calls, /node-v24\.23\.0-linux-x64\.tar\.xz/);
+  assert.match(calls, /cli-releases\/releases\/download\/v0\.5\.1\//);
+  assert.match(calls, /^rt_serve 8000 while \[ ! -f \/var\/www\/html\/\.ready \].*TRUSTED_PROXIES=\* SERVER_HOST=0\.0\.0\.0 SERVER_PORT=8000 exec \.\/app serve$/m);
+  assert.match(calls, /^rt_memory web 1g$/m);
+  assert.match(calls, /^rt_memory db 512m$/m);
+  // A core without the layer is told so, and nothing is written.
+  const old = bash('runtime_of() { echo docker ; }\nlaravel_go_write_runtime_config 0.5.1');
+  assert.notStrictEqual(old.status, 0);
+  assert.match(old.stdout, /needs a Webship Workspace whose runtimes take an application's own stack/);
+});

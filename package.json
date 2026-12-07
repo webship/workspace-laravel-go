@@ -86,9 +86,10 @@
       ]
     },
     "features": [
-      "features/laravel-go.feature"
+      "features/laravel-go.feature",
+      "features/laravel-go-runtimes.feature"
     ],
-    "featuresSite": "cmd-laravel-go-project.sh ci-laravel-go --install --add-users"
+    "featuresSite": "cmd-laravel-go-project.sh ci-laravel-go --no-test-app --runtime docker"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

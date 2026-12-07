@@ -87,6 +87,7 @@ command of its own on the machine.
 | `ai/prompts/laravel-go-build-and-test.md`, `laravel-go-scenarios-for-an-account.md` | Two prompts: whole launch commands for a new session |
 | `src/index.ts` | `register(api)`: what the assistant is told about the Go edition here |
 | `features/laravel-go.feature` | Scenarios for the dashboard's own browser suite |
+| `features/laravel-go-runtimes.feature` | The row and the pages of an app built on Docker Compose |
 
 The `workspacePlugin` block in `package.json` is the manifest the installer reads.
 
@@ -109,6 +110,7 @@ bash cmd-laravel-go-project.sh myapp --install --add-users
 | `--production` | Run the app as a live app runs: `APP_ENV=production`, `APP_DEBUG=false` (error pages instead of the debug page) |
 | `--cli-version <x>` | Another release of the installer than the one the plugin was proven on |
 | `--framework-version <x>` | Pin the framework in `go.mod`, for example `v0.2.0` |
+| `--runtime <name>` | The container runtime to build on: `ddev` (the default), `docker` or `podman`. See [Runtimes](#runtimes) |
 | `--launch` | Open the app when it is ready |
 
 The app answers at `https://myapp.ddev.site`, the login at `/login`, its mail catcher at
@@ -136,9 +138,21 @@ instead of npm.
 
 ### Runtimes
 
-The builder is proven on DDEV, the workspace's default runtime. It writes DDEV's own configuration
-(a generic project with a web image of its own and a daemon), so it has no `--runtime` option yet;
-Docker Compose and Kubernetes are not proven for the Go edition.
+```bash
+bash cmd-laravel-go-project.sh myapp --install --add-users                        # DDEV, the default
+bash cmd-laravel-go-project.sh myapp --install --add-users --runtime docker       # Docker Compose
+bash cmd-laravel-go-project.sh myapp --install --add-users --runtime podman       # Podman
+```
+
+On DDEV the builder writes DDEV's own files (a generic project, Go and the installer in the web image,
+the app as a daemon of the web container). On Docker Compose and Podman it goes through the
+workspace's runtime layer: the project is claimed for this plugin (`platform: laravel-go`), its web
+image is Go's own at the pinned version with Node.js and the installer's CLI on top, the layer runs
+the app's server, PostgreSQL and the mail catcher are services of the project's stack, and each
+container is capped (web 1 GB, database 512 MB). The app answers at the address the build prints.
+Proven: DDEV on a workstation, Docker Compose in this plugin's CI (the app as the installer makes it,
+`features/laravel-go-runtimes.feature`). Kubernetes is not offered: the app is compiled in its web
+container, which a pod of the layer is not made for.
 
 ### Work on an app
 
