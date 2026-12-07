@@ -181,7 +181,7 @@ function laravel_go_seed_accounts() {
   local password="$1" list ;
   list="$(cat)" ;
   [ -n "${list}" ] || return 0 ;
-  ddev exec "WEBSHIP_ACCOUNT_PASSWORD=$(printf '%q' "${password}") WEBSHIP_ACCOUNTS=$(printf '%q' "${list}") ./app db:seed -n" > /dev/null ;
+  ddev exec "WEBSHIP_ACCOUNT_PASSWORD=$(printf '%q' "${password}") WEBSHIP_ACCOUNTS=$(printf '%q' "${list}") ./app db:seed -n --force" > /dev/null ;
 }
 
 # Build an app of the Go edition from nothing: the containers, the app made by the installer, the
@@ -234,7 +234,7 @@ function laravel_go_build() {
 
   echo "Compiling the app and building its front end." ;
   laravel_go_compile || { echo "The build of the app failed." ; exit 1 ; } ;
-  ddev exec './app migrate -n' > /dev/null || { echo "The migrations failed." ; exit 1 ; } ;
+  ddev exec './app migrate -n --force' > /dev/null || { echo "The migrations failed." ; exit 1 ; } ;
   touch "${project_path}/.ready" ;
   laravel_go_restart || exit 1 ;
 
@@ -270,7 +270,7 @@ function laravel_go_build() {
 # The framework the app runs on, as its go.mod requires it.
 function laravel_go_version() {
   local version ;
-  version="$(sed -n 's/^[[:space:]]*go\.laravel\.com v\([^ ]*\).*/\1/p' go.mod 2>/dev/null | head -1)" ;
+  version="$(sed -n 's/^\(require\)\{0,1\}[[:space:]]*go\.laravel\.com v\([^ ]*\).*/\2/p' go.mod 2>/dev/null | head -1)" ;
   echo "Laravel for Go ${version:-(unknown)}" ;
 }
 
@@ -331,7 +331,7 @@ function laravel_go_cli_tool() {
   fi
 
   if [ "${REBUILD}" == 'yes' ] ; then
-    laravel_go_compile && ddev exec './app migrate -n' && laravel_go_restart ;
+    laravel_go_compile && ddev exec './app migrate -n --force' && laravel_go_restart ;
   elif [ "${PRODUCTION}" == 'yes' ] ; then
     laravel_go_dotenv_set .env APP_ENV=production APP_DEBUG=false && laravel_go_restart && echo "Running as a live app runs (APP_ENV=production, APP_DEBUG=false)." ;
   elif [ "${DEBUG}" == 'yes' ] ; then

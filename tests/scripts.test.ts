@@ -65,7 +65,7 @@ test('the accounts are written by the app\'s own seeder, the password only in th
   let r = bash('set_laravel_go_users ; add_laravel_go_users', env);
   assert.strictEqual(r.status, 0, r.stderr + r.stdout);
   let written = fs.readFileSync(log, 'utf8');
-  assert.match(written, /^ddev exec WEBSHIP_ACCOUNT_PASSWORD=\S+ WEBSHIP_ACCOUNTS=.*\.\/app db:seed -n$/m);
+  assert.match(written, /^ddev exec WEBSHIP_ACCOUNT_PASSWORD=\S+ WEBSHIP_ACCOUNTS=.*\.\/app db:seed -n --force$/m);
   assert.match(written, /member\|member@example\.com\|verified/);
   assert.match(written, /unverified\|unverified@example\.com\|unverified/);
   assert.deepStrictEqual(fs.readdirSync(p.dir).filter((f) => !['.ddev', 'cucumber.js', 'package.json'].includes(f)), [], 'no file of the write is left in the project');
