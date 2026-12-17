@@ -1,5 +1,9 @@
 # @webship.co/workspace-laravel-go
 
+<!-- links:start -->
+**Links:** [npm](https://www.npmjs.com/package/@webship.co/workspace-laravel-go) · [GitHub](https://github.com/webship/workspace-laravel-go) · [Issues](https://github.com/webship/workspace-laravel-go/issues) · [Releases](https://github.com/webship/workspace-laravel-go/releases) · [Docs](https://webship.co/docs/webship-workspace/1.0.x/plugins/laravel-go) · [Webship Workspace](https://webship.co/docs/webship-workspace/1.0.x)
+<!-- links:end -->
+
 Laravel's Go edition for the [Webship Workspace](https://github.com/webship/workspace) dashboard: a
 builder that makes a real app in containers with the official installer (`laravel new --go`) and puts
 the [Go step pack](https://github.com/webship/laravel-go-steps)'s test app on it, a CLI tool for the
@@ -26,7 +30,7 @@ unchanged.
 It is made from the reference platform plugin, `@webship.co/workspace-wordpress`, and from the Laravel
 plugin, `@webship.co/workspace-laravel`.
 
-## Use it
+## Install
 
 ```bash
 cd ~/workspace
@@ -35,6 +39,8 @@ bash core/scripts/plugins.sh --activate laravel-go --with-needs                 
 bash core/scripts/plugins.sh --install laravel-go                                       # commands, functions, args, AI items
 bash core/scripts/plugins.sh --configure laravel-go                                     # nothing to configure: it has no settings file
 ```
+
+Or the same steps with the core's command line, from the workspace: `webship-workspace plugin require laravel-go --with-needs`, then `plugin activate`, `plugin install` (and `plugin configure`) with the same name.
 
 The same four steps are buttons on the dashboard's **Settings → Plugins** page. `--install` is
 idempotent. `--uninstall` removes what it placed; an AI item you edited stays.
@@ -90,6 +96,17 @@ command of its own on the machine.
 | `features/laravel-go-runtimes.feature` | The row and the pages of an app built on Docker Compose |
 
 The `workspacePlugin` block in `package.json` is the manifest the installer reads.
+
+## Users and roles
+
+The accounts the plugin makes on a site, the ones a scenario signs in as, each with a real role of Laravel (Go) (the build makes them with its own tools).
+
+| User | Role in Laravel (Go) | What they can do |
+| --- | --- | --- |
+| `member` | verified email | Dashboard, settings |
+| `unverified` | unverified email | Kept on the verification notice |
+
+Roles as Laravel (Go) documents them: https://laravel.com/docs/starter-kits
 
 ## The commands
 
